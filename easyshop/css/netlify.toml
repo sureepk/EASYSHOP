@@ -1,0 +1,21 @@
+# netlify.toml — makes Netlify serve the EasyShop PWA correctly.
+# Deploy: drag the easyshop folder onto app.netlify.com/drop (or connect Git).
+
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

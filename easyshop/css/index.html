@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EasyShop — Billing App</title>
+<meta name="description" content="EasyShop billing and POS app for small shops in Pakistan.">
+<meta name="theme-color" content="#2563EB">
+<!-- PWA install -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="EasyShop">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<!-- Splash screen (EasyShop branding, white/blue) -->
+<div id="splash" aria-hidden="true">
+  <img class="splash-logo" src="logo.svg" alt="EasyShop">
+  <p>Billing for small shops</p>
+</div>
+
+<!-- ============ LOGIN ============ -->
+<section id="loginView" class="hidden">
+  <div class="login-wrap">
+    <div class="login-card card">
+      <img class="login-logo" src="logo.svg" alt="EasyShop">
+      <p class="center muted small" style="margin:0 0 14px" data-i18n="loginSub">Login to your shop account</p>
+
+      <div class="demo-box" id="demoBox">
+        <span data-icon="zap" data-icon-cls="ic-sm"></span>
+        <span><b>Demo mode (Phase 1 test):</b> tap "Use demo login", then enter OTP <b id="demoOtpText">1234</b>. Real SMS/WhatsApp OTP arrives in Phase 5.</span>
+      </div>
+
+      <div class="row" style="margin-bottom:14px" role="tablist">
+        <button id="tabOwner" class="btn btn-ghost grow btn-sm" type="button"><span data-icon="user" data-icon-cls="ic-sm"></span><span data-i18n="ownerLogin">Owner Login</span></button>
+        <button id="tabStaff" class="btn btn-ghost grow btn-sm" type="button"><span data-icon="users" data-icon-cls="ic-sm"></span><span data-i18n="staffLogin">Staff Login</span></button>
+      </div>
+
+      <!-- Owner: phone + OTP -->
+      <form id="ownerLoginForm" autocomplete="off">
+        <div id="otpStep1">
+          <label class="f"><span data-i18n="mobileNum">Mobile Number</span>
+            <input class="in" id="loginPhone" type="tel" inputmode="tel" placeholder="0300 1234567" autocomplete="tel" required>
+            <span class="hint" data-i18n="mobileHint">Pakistani mobile number. First login creates your owner account.</span>
+          </label>
+          <button class="btn btn-primary btn-block" id="sendOtpBtn" type="submit"><span data-i18n="sendOtp">Send OTP</span></button>
+          <button class="btn btn-ghost btn-block" id="useDemoBtn" type="button" style="margin-top:8px"><span data-icon="zap" data-icon-cls="ic-sm"></span><span data-i18n="useDemo">Use demo login</span></button>
+        </div>
+        <div id="otpStep2" class="hidden">
+          <label class="f"><span data-i18n="enterOtp">Enter OTP</span>
+            <span class="hint" id="otpSentTo"></span>
+          </label>
+          <div class="otp-row">
+            <input class="in" id="otpInput" type="text" inputmode="numeric" maxlength="6" placeholder="----" aria-label="OTP">
+          </div>
+          <p id="demoOtpHint" class="small muted center" style="margin:8px 0"></p>
+          <button class="btn btn-primary btn-block" id="verifyOtpBtn" type="submit"><span data-i18n="verifyLogin">Verify &amp; Login</span></button>
+          <button class="btn btn-ghost btn-block" id="otpBackBtn" type="button" style="margin-top:8px"><span data-i18n="back">Back</span></button>
+        </div>
+      </form>
+
+      <!-- Staff: phone + PIN -->
+      <form id="staffLoginForm" class="hidden" autocomplete="off">
+        <label class="f"><span data-i18n="mobileNum">Mobile Number</span>
+          <input class="in" id="staffPhone" type="tel" inputmode="tel" placeholder="0300 1234567" required>
+        </label>
+        <label class="f">PIN
+          <input class="in" id="staffPin" type="password" inputmode="numeric" maxlength="6" placeholder="----" required>
+          <span class="hint" data-i18n="staffPinHint">PIN given to you by the shop owner.</span>
+        </label>
+        <button class="btn btn-primary btn-block" type="submit"><span data-i18n="login">Login</span></button>
+      </form>
+
+      <p class="center small muted" style="margin:14px 0 0">
+        <span id="netStatusLogin">Offline-ready — your data stays on this device</span>
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APP SHELL ============ -->
+<section id="appView" class="hidden">
+  <header class="topbar">
+    <div class="brand-lockup">
+      <span class="brand-mark" id="hdrBrandMark"><span data-icon="bag"></span></span>
+      <img id="hdrLogo" class="shop-logo hidden" alt="Shop logo">
+      <div class="shop-title">
+        <span class="hdr-appname">Easy<span class="app-name">Shop</span></span>
+        <span id="hdrShopName">My Shop</span>
+        <span id="hdrUser"></span>
+      </div>
+    </div>
+    <span id="hdrOpenBadge" class="open-badge hidden"></span>
+    <div class="top-actions">
+      <span id="hdrNet" class="net-badge" title="Internet status"><span data-icon="signal" data-icon-cls="ic-sm"></span></span>
+      <button class="icon-btn" id="langBtn" type="button" title="Language" aria-label="Language">اردو</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- HOME -->
+    <section id="view-home">
+      <div class="card hidden" id="setupBanner">
+        <div class="spread">
+          <div><b data-i18n="setupTitle">Complete your shop setup</b><div class="small muted" data-i18n="setupSub">Add shop name, timings and contact details.</div></div>
+          <button class="btn btn-primary btn-sm" id="setupBannerBtn" type="button" style="width:auto" data-i18n="setupNow">Set up</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="spread"><h2 style="margin:0"><span data-icon="store"></span><span data-i18n="todayOverview">Shop Overview</span></h2><span id="homeOpenBadge" class="badge badge-cat"></span></div>
+        <p class="muted small" id="homeOpenText" style="margin:6px 0 0"></p>
+        <p class="muted small" id="homeGreet" style="margin:2px 0 0"></p>
+      </div>
+      <div class="stats-grid">
+        <div class="stat"><div class="num" id="statProducts">0</div><div class="lbl" data-i18n="totalProducts">Total Products</div></div>
+        <div class="stat"><div class="num" id="statLow" style="color:var(--primary-2)">0</div><div class="lbl" data-i18n="lowStockItems">Low-Stock Items</div></div>
+        <div class="stat"><div class="num" id="statStockValue">Rs. 0</div><div class="lbl" data-i18n="stockSaleValue">Stock Value (Sale)</div></div>
+        <div class="stat"><div class="num" id="statCategories">0</div><div class="lbl" data-i18n="categories">Categories</div></div>
+      </div>
+      <div class="card owner-only" style="margin-top:14px">
+        <h2><span data-icon="zap"></span><span data-i18n="quickActions">Quick Actions</span></h2>
+        <div class="row wrap">
+          <button class="btn btn-primary btn-sm" id="qaAddProduct" type="button" style="width:auto"><span data-icon="plus" data-icon-cls="ic-sm"></span><span data-i18n="addProduct">Add Product</span></button>
+          <button class="btn btn-ghost btn-sm" id="qaViewProducts" type="button"><span data-icon="package" data-icon-cls="ic-sm"></span><span data-i18n="viewProducts">View Products</span></button>
+          <button class="btn btn-ghost btn-sm" id="qaBackup" type="button"><span data-icon="save" data-icon-cls="ic-sm"></span><span data-i18n="backupNow">Backup Now</span></button>
+        </div>
+        <p class="small muted" style="margin:10px 0 0" data-i18n="billingPhaseNote">Billing, barcode scanning and printing arrive in Phase 2-3.</p>
+      </div>
+      <div class="card">
+        <h2><span data-icon="alert"></span><span data-i18n="lowStockAlerts">Low-Stock Alerts</span></h2>
+        <div id="homeLowList"></div>
+      </div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section id="view-products" class="hidden">
+      <div class="spread" style="margin-bottom:10px">
+        <h2 style="margin:0" data-i18n="products">Products</h2>
+        <span class="small muted" id="productsCount"></span>
+      </div>
+      <div class="searchbar">
+        <span class="s-ic"><span data-icon="search" data-icon-cls="ic-sm"></span></span>
+        <input class="in" id="productSearch" type="search" data-i18n-ph="searchPh" placeholder="Search name, Urdu, barcode..." autocomplete="off">
+      </div>
+      <div class="chips" id="categoryChips"></div>
+      <div id="productsList"></div>
+    </section>
+
+    <!-- STAFF -->
+    <section id="view-staff" class="hidden">
+      <div class="spread" style="margin-bottom:10px"><h2 style="margin:0" data-i18n="staffAccounts">Staff Accounts</h2></div>
+      <div class="card">
+        <p class="small muted" style="margin-top:0" data-i18n="staffNote">Cashiers can sell and print bills, but cannot see purchase prices or profit. Only the owner sees profit.</p>
+        <div id="staffList"></div>
+        <button class="btn btn-primary btn-block owner-only" id="addStaffBtn" type="button" style="margin-top:12px"><span data-icon="plus" data-icon-cls="ic-sm"></span><span data-i18n="addStaff">Add Staff Member</span></button>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="hidden">
+      <h2 style="margin:0 0 12px" data-i18n="shopSettings">Shop Settings</h2>
+      <form id="settingsForm">
+        <div class="card">
+          <h2><span data-icon="store"></span><span data-i18n="shopProfile">Shop Profile</span></h2>
+          <label class="f"><span data-i18n="shopName">Shop Name</span>
+            <input class="in" id="setShopName" type="text" placeholder="e.g. Al-Madina Store" required></label>
+          <label class="f"><span data-i18n="shopNameUr">Shop Name (Urdu)</span>
+            <input class="in" id="setShopNameUr" type="text" placeholder="مثال: المدینہ اسٹور"></label>
+          <label class="f"><span data-i18n="shopLogo">Shop Logo</span>
+            <input class="in" id="setLogo" type="file" accept="image/*"></label>
+          <div id="logoPreview" class="small muted" style="margin:-4px 0 10px"></div>
+          <label class="f"><span data-i18n="address">Address</span>
+            <textarea class="in" id="setAddress" placeholder="Shop number, Main Bazaar, City"></textarea></label>
+          <div class="two-col">
+            <label class="f"><span data-i18n="shopPhone">Shop Phone</span>
+              <input class="in" id="setPhone" type="tel" inputmode="tel" placeholder="0300 1234567"></label>
+            <label class="f"><span data-i18n="ownerWhatsapp">Owner WhatsApp</span>
+              <input class="in" id="setOwnerWhatsApp" type="tel" inputmode="tel" placeholder="0300 1234567">
+              <span class="hint" data-i18n="ownerWaHint">Daily report number (Phase 5).</span></label>
+          </div>
+          <label class="f"><span data-i18n="receiptFooter">Receipt Footer Text</span>
+            <textarea class="in" id="setFooter" placeholder="Thank you for shopping with us!"></textarea></label>
+          <div class="two-col">
+            <label class="f"><span data-i18n="ownerName">Owner Name</span>
+              <input class="in" id="setOwnerName" type="text" placeholder="Your name"></label>
+            <label class="f"><span data-i18n="lowStockDefault">Low-Stock Alert (qty)</span>
+              <input class="in" id="setLowStock" type="number" min="0" step="1" inputmode="numeric"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span data-icon="clock"></span><span data-i18n="shopTimings">Opening Hours</span></h2>
+          <p class="small muted" style="margin-top:0" data-i18n="timingsHint">Set open/close time for each day. Turn ON the switch to mark a holiday.</p>
+          <div id="scheduleList"></div>
+        </div>
+
+        <div class="card">
+          <h2><span data-icon="settings"></span><span data-i18n="moreSettings">More Settings</span></h2>
+          <div class="spread" style="padding:8px 0">
+            <div><b data-i18n="customerOtp">Customer OTP verification</b><div class="small muted" data-i18n="customerOtpHint">Verify buyer's phone before sending receipt (Phase 5).</div></div>
+            <label class="switch" style="margin:0"><input type="checkbox" id="setCustomerOtp"><span class="slider"></span></label>
+          </div>
+          <div class="spread" style="padding:8px 0">
+            <div><b data-i18n="language">Language</b><div class="small muted">English / Roman Urdu</div></div>
+            <button class="btn btn-ghost btn-sm" id="setLangBtn" type="button">اردو / EN</button>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit"><span data-icon="save" data-icon-cls="ic-sm"></span><span data-i18n="saveSettings">Save Settings</span></button>
+      </form>
+
+      <div class="card" style="margin-top:14px">
+        <h2><span data-icon="shield"></span><span data-i18n="backupRestore">Backup &amp; Restore</span></h2>
+        <p class="small muted" data-i18n="backupHint">Download a backup file (products, settings, staff). Keep it safe — you can restore it on any phone.</p>
+        <div class="row wrap">
+          <button class="btn btn-ghost btn-sm" id="exportBtn" type="button"><span data-icon="download" data-icon-cls="ic-sm"></span><span data-i18n="exportBackup">Export Backup</span></button>
+          <label class="btn btn-ghost btn-sm" for="importFile"><span data-icon="upload" data-icon-cls="ic-sm"></span><span data-i18n="importBackup">Import Backup</span></label>
+          <input type="file" id="importFile" accept="application/json" class="hidden">
+        </div>
+        <p class="small muted" id="syncStatus" style="margin-bottom:0"></p>
+      </div>
+
+      <div class="card">
+        <h2><span data-icon="user"></span><span data-i18n="account">Account</span></h2>
+        <div id="accountInfo"></div>
+        <button class="btn btn-danger btn-block" id="logoutBtn" type="button" style="margin-top:12px"><span data-icon="logout" data-icon-cls="ic-sm"></span><span data-i18n="logout">Logout</span></button>
+      </div>
+    </section>
+  </main>
+
+  <button class="fab hidden" id="fabAddProduct" type="button"><span data-icon="plus" data-icon-cls="ic-sm"></span><span data-i18n="addProduct">Add Product</span></button>
+
+  <nav class="bottomnav" aria-label="Main">
+    <button type="button" data-nav="home"><span data-icon="home"></span><span data-i18n="navHome">Home</span></button>
+    <button type="button" data-nav="products"><span data-icon="package"></span><span data-i18n="products">Products</span></button>
+    <button type="button" data-nav="billing" class="locked"><span data-icon="receipt"></span><span data-i18n="navBilling">Billing</span></button>
+    <button type="button" data-nav="staff" id="navStaff"><span data-icon="users"></span><span data-i18n="navStaff">Staff</span></button>
+    <button type="button" data-nav="settings"><span data-icon="settings"></span><span data-i18n="navSettings">Settings</span></button>
+  </nav>
+</section>
+
+<!-- Product form modal -->
+<div id="productModal" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="productModalTitle">Add Product</h2><button class="close-x" data-close-product type="button" aria-label="Close"><span data-icon="x" data-icon-cls="ic-sm"></span></button></div>
+    <form id="productForm" novalidate>
+      <input type="hidden" id="pfId">
+      <label class="f"><span data-i18n="prodNameEn">Product Name (English) *</span>
+        <input class="in" id="pfNameEn" type="text" placeholder="e.g. Atta 10kg" required></label>
+      <label class="f"><span data-i18n="prodNameUr">Product Name (Urdu)</span>
+        <input class="in" id="pfNameUr" type="text" placeholder="مثال: آٹا ۱۰ کلو"></label>
+      <label class="f"><span data-i18n="barcode">Barcode</span>
+        <input class="in" id="pfBarcode" type="text" inputmode="numeric" placeholder="Scan in Phase 2, or type / paste">
+        <span class="hint" data-i18n="barcodeHint">Leave blank if the product has no barcode. Must be unique.</span></label>
+      <div class="two-col">
+        <label class="f" id="pfPurchaseLabel"><span data-i18n="purchasePrice">Purchase Price (Rs.)</span> <span class="muted small" data-i18n="ownerOnly">(owner only)</span>
+          <input class="in" id="pfPurchase" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></label>
+        <label class="f"><span data-i18n="salePrice">Sale Price (Rs.) *</span>
+          <input class="in" id="pfSale" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0" required></label>
+      </div>
+      <p class="small" id="pfProfitHint" style="margin:-4px 0 10px"></p>
+      <div class="two-col">
+        <label class="f"><span data-i18n="stockQty">Stock Quantity *</span>
+          <input class="in" id="pfStock" type="number" min="0" step="1" inputmode="numeric" required></label>
+        <label class="f"><span data-i18n="lowStockAt">Low-Stock Alert At</span>
+          <input class="in" id="pfLowStock" type="number" min="0" step="1" inputmode="numeric" placeholder="Shop default"></label>
+      </div>
+      <div class="two-col">
+        <label class="f"><span data-i18n="category">Category</span>
+          <select class="in" id="pfCategory"></select></label>
+        <label class="f"><span data-i18n="unit">Unit</span>
+          <select class="in" id="pfUnit"></select></label>
+      </div>
+      <label class="f"><span data-i18n="description">Description / Details</span>
+        <textarea class="in" id="pfDescription" placeholder="Size, brand, expiry notes..."></textarea></label>
+      <label class="f"><span data-i18n="productImage">Product Image</span>
+        <input class="in" id="pfImage" type="file" accept="image/*"></label>
+      <div id="pfImagePreview" class="small muted" style="margin-bottom:10px"></div>
+      <button class="btn btn-primary btn-block" type="submit" id="pfSaveBtn"><span data-icon="save" data-icon-cls="ic-sm"></span><span data-i18n="saveProduct">Save Product</span></button>
+      <button class="btn btn-danger btn-block hidden" type="button" id="pfDeleteBtn" style="margin-top:8px"><span data-icon="trash" data-icon-cls="ic-sm"></span><span data-i18n="deleteProduct">Delete Product</span></button>
+    </form>
+  </div>
+</div>
+
+<!-- Staff form modal -->
+<div id="staffModal" class="overlay hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="sheet-head"><h2 data-i18n="addStaff">Add Staff Member</h2><button class="close-x" data-close-staff type="button" aria-label="Close"><span data-icon="x" data-icon-cls="ic-sm"></span></button></div>
+    <form id="staffForm">
+      <label class="f"><span data-i18n="staffName">Staff Name *</span>
+        <input class="in" id="sfName" type="text" required placeholder="e.g. Ahmed (Cashier)"></label>
+      <label class="f"><span data-i18n="mobileNum">Mobile Number *</span>
+        <input class="in" id="sfPhone" type="tel" inputmode="tel" required placeholder="0300 1234567"></label>
+      <label class="f">PIN (4-6 digits) *
+        <input class="in" id="sfPin" type="password" inputmode="numeric" maxlength="6" required placeholder="----"></label>
+      <label class="f"><span data-i18n="role">Role</span>
+        <select class="in" id="sfRole">
+          <option value="cashier" data-i18n="roleCashier">Cashier (cannot see profit)</option>
+          <option value="owner" data-i18n="roleManager">Manager / Owner (full access)</option>
+        </select></label>
+      <button class="btn btn-primary btn-block" type="submit"><span data-icon="save" data-icon-cls="ic-sm"></span><span data-i18n="saveStaff">Save Staff</span></button>
+    </form>
+  </div>
+</div>
+
+<!-- Confirm dialog -->
+<div id="confirmModal" class="overlay hidden" role="alertdialog" aria-modal="true">
+  <div class="sheet" style="max-width:420px">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p id="confirmText" class="muted"></p>
+    <div class="row">
+      <button class="btn btn-ghost grow" id="confirmCancel" type="button" data-i18n="cancel">Cancel</button>
+      <button class="btn btn-danger grow" id="confirmOk" type="button" data-i18n="yesDelete">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/calc.js"></script>
+<script src="js/db.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/products.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
